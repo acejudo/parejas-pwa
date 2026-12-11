@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-FXg+gPRZHLj5OIvksgUS4uqQu5eOucIT36I7+F1BKsk='; style-src 'sha256-nY3AeYfMeknGDAwISDOPejIygZGFToIwDd8sKgyL4ow='; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-QU40xQI6NOOUKhzyvOFozkIY2kzq6y0u+XmB5rhuVqo='; style-src 'sha256-nY3AeYfMeknGDAwISDOPejIygZGFToIwDd8sKgyL4ow='; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2a1c6e">
 <meta name="description" content="Juego de parejas: da la vuelta a las cartas, encuentra las iguales y gánale al gato, que tiene memoria de gato.">
@@ -223,6 +223,7 @@ main{flex:1;position:relative;min-height:0;overflow:hidden}
       <div class="seg"><button data-k="size" data-v="0">12<br><small>3×4</small></button><button data-k="size" data-v="1">16<br><small>4×4</small></button><button data-k="size" data-v="2">20<br><small>4×5</small></button><button data-k="size" data-v="3">30<br><small>5×6</small></button></div>
       <p id="setNote" hidden>Se aplicará en la próxima partida (o al reiniciar).</p></div>
     <div class="row"><label for="oSound">Sonido<small>Cartas, parejas y maullidos</small></label><input type="checkbox" class="sw" id="oSound"></div>
+    <div class="row" id="rowVib"><label for="oVib">Vibración<small>Al acertar o fallar una pareja</small></label><input type="checkbox" class="sw" id="oVib"></div>
     <div class="row"><label for="oPet">Mascota<small>Un gato que comenta la partida</small></label><input type="checkbox" class="sw" id="oPet"></div>
     <div class="row"><div class="lbl">Marcador<small>Borra la partida y las victorias</small></div><button class="sm" id="bReset">Empezar de cero</button></div>
   </div>
@@ -264,7 +265,7 @@ function pickUnknown(G){const free=hidden(G),un=free.filter(i=>!G.mem.includes(i
 const recalled=(G,a)=>G.mem.find(j=>j!==a&&G.taken[j]<0&&G.deck[j]===G.deck[a]);
 
 /* ---------- estado y guardado ---------- */
-const defOpts=()=>({pet:true,sound:true,mode:'cpu',size:1,lvl:1}); // por defecto, contra el Gato (normal) con 16 cartas
+const defOpts=()=>({pet:true,sound:true,vib:true,mode:'cpu',size:1,lvl:1}); // por defecto, contra el Gato (normal) con 16 cartas
 function fresh(opts,wins,first){
   opts=opts||defOpts();first=first||0;const deck=newDeck(opts.size);
   return{size:opts.size,mode:opts.mode,first,turn:first,deck,taken:deck.map(()=>-1),open:[],mem:[],wins:wins||[0,0,0],opts};
@@ -286,7 +287,7 @@ function check(d){
   G.mem=Array.isArray(d.mem)?[...new Set(d.mem.filter(i=>int(i,0,n-1)&&G.taken[i]<0))]:[];
   const wins=Array.isArray(d.wins)&&d.wins.length===3&&d.wins.every(x=>int(x,0,1e6))?d.wins.slice():[0,0,0];
   const o=d.opts&&typeof d.opts==='object'?d.opts:{};
-  const opts={pet:o.pet!==false,sound:o.sound!==false,mode:o.mode==='2p'?'2p':'cpu',size:int(o.size,0,SIZES.length-1)?o.size:d.size,lvl:int(o.lvl,0,LVLS.length-1)?o.lvl:1};
+  const opts={pet:o.pet!==false,sound:o.sound!==false,vib:o.vib!==false,mode:o.mode==='2p'?'2p':'cpu',size:int(o.size,0,SIZES.length-1)?o.size:d.size,lvl:int(o.lvl,0,LVLS.length-1)?o.lvl:1};
   return{size:d.size,mode:d.mode,first:d.first,turn:d.turn,deck:G.deck,taken:G.taken,open:G.open,mem:G.mem,wins,opts};
 }
 function load(){try{const d=check(JSON.parse(localStorage.getItem(KEY)||'null'));if(d)return d}catch(e){}return fresh()}
@@ -353,10 +354,10 @@ function flip(i){
 }
 // Con dos cartas boca arriba: si son iguales se las lleva quien juega (y repite); si no, se tapan y cambia el turno.
 async function resolve(){
-  const[a,b]=S.open,p=S.turn,match=S.deck[a]===S.deck[b];
+  const[a,b]=S.open,p=S.turn,match=S.deck[a]===S.deck[b],cat=S.mode==='cpu'&&p===1; // las jugadas del gato no vibran
   await wait(match?450:800);
-  if(match){S.taken[a]=S.taken[b]=p;S.mem=S.mem.filter(i=>i!==a&&i!==b);streak++;sndMatch(streak);fx('pop',a,b)}
-  else{fx('no',a,b);sndNo();await wait(500);S.turn=1-p;streak=0}
+  if(match){S.taken[a]=S.taken[b]=p;S.mem=S.mem.filter(i=>i!==a&&i!==b);streak++;sndMatch(streak);fx('pop',a,b);if(!cat)vib([30,50,30])}
+  else{fx('no',a,b);sndNo();if(!cat)vib(80);await wait(500);S.turn=1-p;streak=0}
   S.open=[];render();save();
   return match;
 }
@@ -451,7 +452,7 @@ $('bNext').addEventListener('click',()=>{$('win').hidden=true;startNew(1-S.first
 /* ---------- ajustes ---------- */
 // Modo y número de cartas se aplican al momento si la partida no ha empezado; si no, en la próxima. La memoria del gato cambia al momento.
 function showSet(){
-  $('oPet').checked=S.opts.pet;$('oSound').checked=S.opts.sound;
+  $('oPet').checked=S.opts.pet;$('oSound').checked=S.opts.sound;$('oVib').checked=S.opts.vib;
   for(const btn of document.querySelectorAll('.seg button')){const k=btn.dataset.k;btn.setAttribute('aria-pressed',String(k==='mode'?S.opts.mode===btn.dataset.v:S.opts[k]===+btn.dataset.v))}
   $('rowLvl').hidden=S.opts.mode!=='cpu';
   $('setNote').hidden=S.opts.mode===S.mode&&S.opts.size===S.size;
@@ -467,6 +468,8 @@ $('set').addEventListener('click',e=>{
   else if(!progress()||over(S))startNew(S.first);else save();
   showSet();
 });
+$('rowVib').hidden=!('vibrate' in navigator); // iPhone/iPad no tienen vibración web
+$('oVib').addEventListener('change',e=>{S.opts.vib=e.target.checked;save();vib(40)}); // al activarla, una muestra
 $('oSound').addEventListener('change',e=>{S.opts.sound=e.target.checked;save();if(S.opts.sound){audio(true);sndMatch(1)}}); // al activarlo suena una muestra
 $('oPet').addEventListener('change',e=>{S.opts.pet=e.target.checked;$('pet').dataset.f='idle';$('say').classList.remove('on');render();save()});
 $('bReset').addEventListener('click',e=>{if(busy)return;const b=e.currentTarget;if(!b.classList.contains('warn')){b.classList.add('warn');b.textContent='¿Seguro? Toca otra vez';return}$('set').hidden=true;$('win').hidden=true;S=fresh(S.opts,[0,0,0],0);streak=0;render();save();petSay('hello','¡Vamos allá!')});
@@ -517,6 +520,13 @@ $('pet').addEventListener('click',()=>{
   }
   petSay('happy',pick(PH.pat),1400);sndMeow();
 });
+
+/* ---------- vibración ---------- */
+// Solo Android (iPhone/iPad no tienen navigator.vibrate). Sin vibrar antes del primer toque: Chrome lo bloquea y avisa en consola.
+function vib(p){
+  if(!S.opts.vib||!navigator.vibrate||(navigator.userActivation&&!navigator.userActivation.hasBeenActive))return;
+  try{navigator.vibrate(p)}catch(e){}
+}
 
 /* ---------- sonido ---------- */
 // Todo sintetizado con Web Audio: sin archivos, funciona sin conexión y no afecta a la CSP.

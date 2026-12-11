@@ -65,6 +65,7 @@ Repositorio `parejas-pwa` en GitHub, Pages desde `main` en la raíz: `https://ac
 - Se empieza por turnos: en cada partida nueva empieza el otro (`first`).
 - Las cartas emparejadas quedan boca arriba con el borde del color de quien las ganó. Se atenúa el dibujo (`.fr svg`), no `.in`: una `opacity` en el elemento con `transform-style: preserve-3d` lo aplana y se vería el dorso.
 - Tocar una carta en el turno del gato avisa "Espera, le toca al gato" (se comprueba antes que `busy`).
+- Vibración (`vib()`, opción `opts.vib`, activada por defecto): corta al fallar (80 ms) y doble al acertar ([30,50,30]), solo en las jugadas de personas, no en las del gato. Solo Android: en iPhone/iPad no existe `navigator.vibrate` y la fila de Ajustes se oculta.
 - Marcador de partidas (`wins`): se pone a cero al cambiar de modo y con "Empezar de cero".
 
 ## Ideas pendientes
